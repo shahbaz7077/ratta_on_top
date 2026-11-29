@@ -25,6 +25,21 @@ export const UploadIcon = ({ size = 18 }: P) => (
   </svg>
 );
 
+export const MenuIcon = ({ size = 22 }: P) => (
+  <svg {...base(size)}>
+    <line x1="3" y1="6" x2="21" y2="6" />
+    <line x1="3" y1="12" x2="21" y2="12" />
+    <line x1="3" y1="18" x2="21" y2="18" />
+  </svg>
+);
+
+export const CloseIcon = ({ size = 22 }: P) => (
+  <svg {...base(size)}>
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </svg>
+);
+
 export const BotIcon = ({ size = 18 }: P) => (
   <svg {...base(size)}>
     <rect x="4" y="8" width="16" height="12" rx="2" />

@@ -1,22 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { DownloadIcon } from "@/components/Icons";
+import { useEffect, useState } from "react";
+import { DownloadIcon } from "../components/Icons";
 
 type Material = {
-  id: number;
+  _id: string;
   title: string;
+  semester: number;
   type: "past-paper" | "solved-paper" | "notes";
   fileUrl: string;
+  format?: string;
 };
 
-// Temporary data, baad mein backend se aayega
-const DATA: Material[] = [
-  { id: 1, title: "Database Systems", type: "notes", fileUrl: "#" },
-  { id: 2, title: "Data Structures - Midterm", type: "past-paper", fileUrl: "#" },
-  { id: 3, title: "Operating Systems - Lab Manual", type: "solved-paper", fileUrl: "#" },
-  { id: 4, title: "Software Engineering - Final Exam", type: "past-paper", fileUrl: "#" },
-];
+const API = process.env.NEXT_PUBLIC_API_URL;
 
 const FILTERS = [
   { value: "all", label: "All" },
@@ -26,68 +22,106 @@ const FILTERS = [
 ];
 
 export default function SemesterData() {
+  const [items, setItems] = useState<Material[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
 
-  const items = DATA.filter(
-    (m) =>
-      m.title.toLowerCase().includes(search.toLowerCase()) &&
-      (filter === "all" || m.type === filter)
-  );
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({ search, type: filter });
+        const res = await fetch(`${API}/api/materials?${params}`);
+        const data = await res.json();
+        setItems(Array.isArray(data) ? data : []);
+      } catch {
+        setItems([]);
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(t);
+  }, [search, filter]);
+
+  const downloadUrl = (url: string) =>
+    url.replace("/upload/", "/upload/fl_attachment/");
+
+  const isImage = (m: Material) => m.format !== "pdf";
 
   return (
     <div>
-      <h2 className="text-2xl font-bold text-green-900 mb-4">
+      <h2 className="text-xl sm:text-2xl font-bold text-green-900 mb-4">
         Available Study Materials
       </h2>
 
       {/* Search + filters */}
-      <div className="flex flex-wrap items-center gap-3 p-4 mb-6 bg-white border border-green-200 rounded-xl shadow-sm">
+      <div className="flex flex-col gap-3 p-3 sm:p-4 mb-6 bg-white border border-green-200 rounded-xl shadow-sm">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search..."
-          className="flex-1 min-w-[200px] px-4 py-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
+          className="w-full px-4 py-2.5 text-base border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
         />
-        {FILTERS.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setFilter(f.value)}
-            className={`px-3 py-2 text-sm rounded-lg border transition ${
-              filter === f.value
-                ? "bg-green-600 text-white border-green-600"
-                : "bg-green-50 text-green-800 border-green-200 hover:bg-green-100"
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+
+        {/* Mobile pe chips side-scroll hote hain, desktop pe wrap */}
+        <div className="flex gap-2 pb-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+          {FILTERS.map((f) => (
+            <button
+              key={f.value}
+              onClick={() => setFilter(f.value)}
+              className={`shrink-0 px-3 py-2 text-sm rounded-lg border transition ${
+                filter === f.value
+                  ? "bg-green-600 text-white border-green-600"
+                  : "bg-green-50 text-green-800 border-green-200 hover:bg-green-100"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {loading && <p className="text-gray-500">Loading...</p>}
+
       {/* Cards */}
-      <div className="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
         {items.map((m) => (
           <div
-            key={m.id}
+            key={m._id}
             className="flex flex-col justify-between p-4 bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition"
           >
-            <div className="flex items-start gap-3">
-              <span className="px-2 py-1 text-xs font-bold text-red-600 bg-red-100 rounded">
-                PDF
-              </span>
-              <h3 className="font-semibold text-gray-800">{m.title}</h3>
+            <div className="flex items-start gap-3 min-w-0">
+              {isImage(m) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={m.fileUrl}
+                  alt={m.title}
+                  className="object-cover w-12 h-12 rounded shrink-0"
+                />
+              ) : (
+                <span className="px-2 py-1 text-xs font-bold text-red-600 bg-red-100 rounded shrink-0">
+                  PDF
+                </span>
+              )}
+              <div className="min-w-0">
+                <h3 className="font-semibold text-gray-800 break-words">
+                  {m.title}
+                </h3>
+                <p className="text-xs text-gray-500">Semester {m.semester}</p>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between mt-6">
+            <div className="flex items-center justify-between mt-5">
               <span className="text-xs text-gray-500 capitalize">
                 {m.type.replace("-", " ")}
               </span>
               <a
-                href={m.fileUrl}
-                target="_blank"
-                download
+                href={downloadUrl(m.fileUrl)}
                 title="Download"
-                className="p-2 text-orange-600 bg-orange-100 rounded-lg hover:bg-orange-200"
+                aria-label="Download"
+                className="p-2.5 text-orange-600 bg-orange-100 rounded-lg hover:bg-orange-200 active:bg-orange-200"
               >
                 <DownloadIcon />
               </a>
@@ -96,7 +130,7 @@ export default function SemesterData() {
         ))}
       </div>
 
-      {items.length === 0 && (
+      {!loading && items.length === 0 && (
         <p className="mt-8 text-center text-gray-500">No material found.</p>
       )}
     </div>
