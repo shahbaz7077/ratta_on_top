@@ -107,7 +107,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <button
           onClick={() => setOpen(true)}
           aria-label="Open menu"
-          className="md:hidden absolute left-2 top-3 z-10 p-2 text-white rounded-lg bg-black/20 active:bg-green-600"
+          className="md:hidden absolute left-2 top-3 z-20 p-2 text-white rounded-lg bg-black/20 active:bg-green-600"
         >
           <MenuIcon />
         </button>
