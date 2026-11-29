@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import { MenuIcon } from "./Icons";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+  const url = `${process.env.NEXT_PUBLIC_API_URL}/health`;
+  const ping = () => fetch(url).catch(() => {});
+
+  ping(); // website khulte hi backend jag jaye
+  const id = setInterval(ping, 10 * 60 * 1000); // har 10 minute
+
+  return () => clearInterval(id);
+}, []);
 
   return (
     <div className="h-dvh flex flex-col bg-gradient-to-br from-green-50 via-white to-orange-50">
