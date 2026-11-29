@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Sidebar from "./Sidebar";
 import { MenuIcon } from "./Icons";
 
@@ -19,8 +19,112 @@ const EDGES: [number, number][] = [
 ];
 
 function GraphBackground() {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const nodeRefs = useRef<(SVGGElement | null)[]>([]);
+  const lineRefs = useRef<(SVGLineElement | null)[]>([]);
+  const cursorRef = useRef<SVGCircleElement>(null);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    const host = svg?.parentElement; // header
+    if (!svg || !host) return;
+
+    const RADIUS = 200; // cursor ka asar kitni door tak
+    const PULL = 0.5; // kitna kheenchen (0 se 1)
+    const EASE = 0.12; // smoothness
+
+    const pos = NODES.map(([x, y]) => ({ x, y }));
+    let pointer: { x: number; y: number } | null = null;
+    let raf = 0;
+
+    const tick = () => {
+      let moving = false;
+
+      NODES.forEach(([bx, by], i) => {
+        let tx = bx;
+        let ty = by;
+
+        if (pointer) {
+          const dx = pointer.x - bx;
+          const dy = pointer.y - by;
+          const d = Math.hypot(dx, dy);
+          if (d < RADIUS && d > 0) {
+            const f = (1 - d / RADIUS) * PULL;
+            tx = bx + dx * f;
+            ty = by + dy * f;
+          }
+        }
+
+        const p = pos[i];
+        p.x += (tx - p.x) * EASE;
+        p.y += (ty - p.y) * EASE;
+        if (Math.abs(tx - p.x) > 0.05 || Math.abs(ty - p.y) > 0.05) moving = true;
+
+        nodeRefs.current[i]?.setAttribute(
+          "transform",
+          `translate(${p.x - bx} ${p.y - by})`
+        );
+      });
+
+      EDGES.forEach(([a, b], i) => {
+        const l = lineRefs.current[i];
+        if (!l) return;
+        l.setAttribute("x1", String(pos[a].x));
+        l.setAttribute("y1", String(pos[a].y));
+        l.setAttribute("x2", String(pos[b].x));
+        l.setAttribute("y2", String(pos[b].y));
+      });
+
+      const c = cursorRef.current;
+      if (c) {
+        if (pointer) {
+          c.setAttribute("cx", String(pointer.x));
+          c.setAttribute("cy", String(pointer.y));
+        }
+        c.setAttribute("opacity", pointer ? "0.55" : "0");
+      }
+
+      raf = moving || pointer ? requestAnimationFrame(tick) : 0;
+    };
+
+    const start = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+
+    // Screen coordinates ko SVG coordinates mein badalna
+    const toSvg = (e: PointerEvent) => {
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return null;
+      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+      return { x: pt.x, y: pt.y };
+    };
+
+    const onMove = (e: PointerEvent) => {
+      pointer = toSvg(e);
+      start();
+    };
+    const onLeave = () => {
+      pointer = null;
+      start();
+    };
+
+    host.addEventListener("pointermove", onMove);
+    host.addEventListener("pointerdown", onMove);
+    host.addEventListener("pointerleave", onLeave);
+    host.addEventListener("pointerup", onLeave);
+
+    return () => {
+      host.removeEventListener("pointermove", onMove);
+      host.removeEventListener("pointerdown", onMove);
+      host.removeEventListener("pointerleave", onLeave);
+      host.removeEventListener("pointerup", onLeave);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
   return (
     <svg
+      ref={svgRef}
       className="absolute inset-0 w-full h-full pointer-events-none"
       viewBox="0 0 1200 200"
       preserveAspectRatio="xMidYMid slice"
@@ -33,10 +137,22 @@ function GraphBackground() {
         </radialGradient>
       </defs>
 
-      {/* Lines: dotted, chalti hui */}
+      {/* Cursor glow */}
+      <circle
+        ref={cursorRef}
+        r="70"
+        fill="url(#glow)"
+        opacity="0"
+        style={{ transition: "opacity 0.3s" }}
+      />
+
+      {/* Lines */}
       {EDGES.map(([a, b], i) => (
         <line
           key={i}
+          ref={(el) => {
+            lineRefs.current[i] = el;
+          }}
           x1={NODES[a][0]}
           y1={NODES[a][1]}
           x2={NODES[b][0]}
@@ -60,7 +176,12 @@ function GraphBackground() {
       {NODES.map(([x, y], i) => {
         const accent = i % 3 === 0;
         return (
-          <g key={i}>
+          <g
+            key={i}
+            ref={(el) => {
+              nodeRefs.current[i] = el;
+            }}
+          >
             {accent && <circle cx={x} cy={y} r="16" fill="url(#glow)" />}
             <circle
               cx={x}
@@ -92,7 +213,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     const url = `${process.env.NEXT_PUBLIC_API_URL}/health`;
     const ping = () => fetch(url).catch(() => {});
     ping();
-    const id = setInterval(ping, 10 * 60 * 1000);
+    const id = setInterval(ping, 10 * 60 * 1000); // har 10 minute
     return () => clearInterval(id);
   }, []);
 
@@ -112,7 +233,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <MenuIcon />
         </button>
 
-        <div className="relative z-10 px-12 text-center">
+        <div className="relative z-10 px-12 text-center pointer-events-none">
           <h1 className="text-2xl sm:text-3xl md:text-5xl font-extrabold tracking-[0.15em] md:tracking-[0.3em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
             NOTES FOR <span className="text-orange-400">RATTA</span>
           </h1>
