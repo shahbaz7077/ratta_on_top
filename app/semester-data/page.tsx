@@ -125,7 +125,7 @@ export default function SemesterData() {
                 {m.type.replace("-", " ")}
               </span>
               <a
-                href={downloadUrl(m.fileUrl)}
+                href={downloadUrl(m)}
                 title="Download"
                 aria-label="Download"
                 className="p-2.5 text-orange-600 bg-orange-100 rounded-lg hover:bg-orange-200 active:bg-orange-200"
