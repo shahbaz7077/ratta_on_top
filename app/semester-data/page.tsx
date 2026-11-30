@@ -45,9 +45,16 @@ export default function SemesterData() {
     return () => clearTimeout(t);
   }, [search, filter]);
 
-  const downloadUrl = (url: string) =>
-    url.replace("/upload/", "/upload/fl_attachment/");
+ const downloadUrl = (m: Material) => {
+  // Title ko safe file name banao (spaces aur special characters hatao)
+  const safe = m.title
+    .trim()
+    .replace(/[^a-zA-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 80) || "notes";
 
+  return m.fileUrl.replace("/upload/", `/upload/fl_attachment:${safe}/`);
+};
   const isImage = (m: Material) => m.format !== "pdf";
 
   return (
