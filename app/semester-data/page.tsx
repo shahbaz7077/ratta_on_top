@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DownloadIcon, EyeIcon } from "../components/Icons";
+import { DownloadIcon, EyeIcon, FolderIcon } from "../components/Icons";
 import PdfPreview from "../components/PdfPreview";
 
 type Material = {
@@ -22,6 +22,8 @@ const FILTERS = [
   { value: "notes", label: "Notes PDF" },
 ];
 
+const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
+
 function downloadUrl(m: Material) {
   const safe = m.title.trim().replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "notes";
   return m.fileUrl.replace("/upload/", `/upload/fl_attachment:${safe}/`);
@@ -31,6 +33,7 @@ export default function SemesterData() {
   const [items, setItems] = useState<Material[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [semester, setSemester] = useState(0); // 0 = sab semester
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [preview, setPreview] = useState<Material | null>(null);
@@ -41,6 +44,7 @@ export default function SemesterData() {
       setLoading(true);
       try {
         const params = new URLSearchParams({ search, type: filter });
+        if (semester) params.set("semester", String(semester));
         const res = await fetch(`${API}/api/materials?${params}`);
         const data = await res.json();
         if (stopped) return;
@@ -57,11 +61,43 @@ export default function SemesterData() {
       stopped = true;
       clearTimeout(t);
     };
-  }, [search, filter]);
+  }, [search, filter, semester]);
 
   return (
     <div className="pb-6">
       <h2 className="text-2xl font-extrabold text-title mb-4">Available Study Materials</h2>
+
+      {/* Semester folders: baqi filters se alag */}
+      <div className="card p-4 mb-4 !border-2 !border-accent">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="flex items-center gap-2 font-bold text-accent">
+            <FolderIcon /> Semester
+          </h3>
+          <button
+            onClick={() => setSemester(0)}
+            className={`btn bouncy ${semester === 0 ? "bg-accent text-white" : "btn-ghost"}`}
+          >
+            All Semesters
+          </button>
+        </div>
+
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+          {SEMESTERS.map((s) => (
+            <button
+              key={s}
+              onClick={() => setSemester(s)}
+              aria-pressed={semester === s}
+              aria-label={`Semester ${s}`}
+              className={`btn bouncy flex-col !gap-1 !px-0 ${
+                semester === s ? "bg-accent text-white shadow-lg" : "btn-ghost"
+              }`}
+            >
+              <FolderIcon size={22} />
+              Sem {s}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="card flex flex-col gap-3 p-4 mb-6">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search..." className="field" />
