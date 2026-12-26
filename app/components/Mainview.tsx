@@ -1,38 +1,31 @@
-// components/Mainview.tsx
 import Link from "next/link";
 import { FolderIcon, UploadIcon, BotIcon } from "./Icons";
 
 const cards = [
   { href: "/semester-data", title: "Semester Data", text: "Past papers, solved papers aur notes dekho.", icon: FolderIcon },
-  { href: "/upload-data", title: "Upload Data", text: "Naya PDF ya image upload karo.", icon: UploadIcon },
-  { href: "/rag-system", title: "RAG System", text: "Under development.", icon: BotIcon },
+  { href: "/upload-data", title: "Upload Data", text: "Ek saath kai PDF ya images upload karo.", icon: UploadIcon },
+  { href: "/rag-system", title: "RAG System", text: "Apni file se sawal poocho.", icon: BotIcon },
 ];
 
 export default function Mainview() {
   return (
-    <div>
-      <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-green-900">
-        Assalam-o-Alaikum 👋
-      </h2>
-      <p className="mt-1 mb-6 text-sm sm:text-base text-gray-600">
-        Apni semester ki study material yahan se dekho aur upload karo.
-      </p>
+    <div className="w-full">
+      <h2 className="text-2xl md:text-4xl font-extrabold text-title">Assalam-o-Alaikum 👋</h2>
+      <p className="mt-2 mb-8 text-muted">Apni semester ki study material yahan se dekho aur upload karo.</p>
 
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map(({ href, title, text, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className="flex items-start gap-3 p-4 bg-white border border-green-200 rounded-xl shadow-sm hover:shadow-md active:scale-[0.98] transition"
-          >
-            <span className="p-2 text-green-700 bg-green-100 rounded-lg">
-              <Icon size={22} />
-            </span>
-            <div>
-              <h3 className="font-semibold text-gray-800">{title}</h3>
-              <p className="text-sm text-gray-500">{text}</p>
-            </div>
-          </Link>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {cards.map(({ href, title, text, icon: Icon }, i) => (
+          <div key={href} className="pop-in" style={{ animationDelay: `${i * 90}ms` }}>
+            <Link href={href} className="card bouncy flex h-full items-start gap-4 p-5 hover:border-accent">
+              <span className="p-3 text-white rounded-2xl bg-brand">
+                <Icon size={24} />
+              </span>
+              <div>
+                <h3 className="font-bold text-text">{title}</h3>
+                <p className="text-sm text-muted">{text}</p>
+              </div>
+            </Link>
+          </div>
         ))}
       </div>
     </div>

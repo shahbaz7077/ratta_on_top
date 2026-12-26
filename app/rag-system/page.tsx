@@ -1,308 +1,285 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { EyeIcon } from "../components/Icons";
+import PdfPreview from "../components/PdfPreview";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
+const STORE = "ratta_chats";
 
 type Material = {
   _id: string;
   title: string;
   semester: number;
   type: "past-paper" | "solved-paper" | "notes";
+  fileUrl: string;
+  format?: string;
   indexStatus?: "pending" | "done" | "failed";
 };
 
 type Msg = { role: "user" | "bot"; text: string };
+type Chat = { id: string; doc: Material; messages: Msg[] };
 
-/* ---------- Document picker popup ---------- */
-function DocPicker({
-  onSelect,
-  onClose,
-}: {
-  onSelect: (m: Material) => void;
-  onClose: () => void;
-}) {
+function loadChats(): Chat[] {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORE) || "[]");
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function DocPicker({ onSelect, onClose }: { onSelect: (m: Material) => void; onClose: () => void }) {
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let stopped = false;
     const t = setTimeout(async () => {
-      setLoading(true);
       try {
         const params = new URLSearchParams({ search, type: "all" });
         const res = await fetch(`${API}/api/materials?${params}`);
         const data = await res.json();
-        setItems(Array.isArray(data) ? data : []);
+        if (!stopped) setItems(Array.isArray(data) ? data : []);
       } catch {
-        setItems([]);
+        if (!stopped) setItems([]);
       } finally {
-        setLoading(false);
+        if (!stopped) setLoading(false);
       }
     }, 300);
-    return () => clearTimeout(t);
+    return () => {
+      stopped = true;
+      clearTimeout(t);
+    };
   }, [search]);
 
-  const status = (m: Material) => {
-    if (m.indexStatus === "done") return null;
-    if (m.indexStatus === "failed") return "Failed";
-    return "Indexing...";
-  };
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/50"
-      onClick={onClose}
-    >
-      <div
-        className="flex flex-col w-full max-w-lg max-h-[80vh] bg-white rounded-xl shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="p-4 border-b border-gray-200">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
+      <div className="card pop-in flex flex-col w-full max-w-lg max-h-[80dvh]" onClick={(e) => e.stopPropagation()}>
+        <div className="p-4 border-b border-line">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-lg font-bold text-green-900">Select Document</h3>
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              className="px-2 text-xl text-gray-500 hover:text-gray-800"
-            >
-              ×
+            <h3 className="text-lg font-bold text-title">Select Document</h3>
+            <button onClick={onClose} aria-label="Close" className="btn btn-ghost bouncy">×</button>
+          </div>
+          <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search document..." className="field" />
+        </div>
+
+        <div className="flex flex-col gap-2 p-3 overflow-y-auto">
+          {loading && <p className="text-sm text-muted">Loading...</p>}
+          {!loading && items.length === 0 && <p className="text-sm text-center text-muted">Koi document nahi mila.</p>}
+          {items.map((m) => (
+            <button key={m._id} onClick={() => onSelect(m)} className="btn btn-ghost bouncy shrink-0 !justify-between text-left">
+              <span className="min-w-0">
+                <span className="block truncate text-text">{m.title}</span>
+                <span className="block text-xs font-normal text-muted capitalize">Sem {m.semester} · {m.type.replace("-", " ")}</span>
+              </span>
+              {m.indexStatus === "done" && <span className="text-xs text-accent">Ready</span>}
             </button>
-          </div>
-          <input
-            autoFocus
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search document..."
-            className="w-full px-4 py-2.5 text-base border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
-          />
-        </div>
-
-        <div className="p-3 overflow-y-auto">
-          {loading && <p className="p-2 text-sm text-gray-500">Loading...</p>}
-
-          {!loading && items.length === 0 && (
-            <p className="p-2 text-sm text-center text-gray-500">
-              Koi document nahi mila.
-            </p>
-          )}
-
-          <div className="flex flex-col gap-2">
-            {items.map((m) => {
-              const blocked = status(m);
-              return (
-                <button
-                  key={m._id}
-                  disabled={!!blocked}
-                  onClick={() => onSelect(m)}
-                  className="flex items-center justify-between gap-3 p-3 text-left border border-gray-200 rounded-lg hover:bg-green-50 disabled:opacity-50 disabled:hover:bg-white"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-gray-800 truncate">{m.title}</p>
-                    <p className="text-xs text-gray-500 capitalize">
-                      Sem {m.semester} · {m.type.replace("-", " ")}
-                    </p>
-                  </div>
-                  {blocked && (
-                    <span className="px-2 py-1 text-xs text-orange-700 bg-orange-100 rounded shrink-0">
-                      {blocked}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          ))}
         </div>
       </div>
     </div>
   );
 }
 
-/* ---------- Clear chat confirm popup ---------- */
-function ConfirmClear({
-  onYes,
-  onNo,
-}: {
-  onYes: () => void;
-  onNo: () => void;
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
-      onClick={onNo}
-    >
-      <div
-        className="w-full max-w-sm p-5 bg-white rounded-xl shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="text-lg font-bold text-gray-800">Clear chat?</h3>
-        <p className="mt-1 text-sm text-gray-600">
-          Do you want to clear chat? Poori chat saaf ho jayegi aur dobara
-          document select karna hoga.
-        </p>
-        <div className="flex justify-end gap-2 mt-5">
-          <button
-            onClick={onNo}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
-          >
-            No
-          </button>
-          <button
-            onClick={onYes}
-            className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700"
-          >
-            Yes, clear
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ---------- Page ---------- */
 export default function RagSystem() {
-  const [doc, setDoc] = useState<Material | null>(null);
-  const [messages, setMessages] = useState<Msg[]>([]);
+  // har baar prepare dobara chalane ke liye "run" badalta hai
+  const [session, setSession] = useState<{ chatId: string; doc: Material; run: number } | null>(null);
+  const [docState, setDocState] = useState<"preparing" | "ready" | "failed">("preparing");
+  const [docError, setDocError] = useState("");
+  const [chats, setChats] = useState<Chat[]>(() => (typeof window === "undefined" ? [] : loadChats()));
   const [q, setQ] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [showPicker, setShowPicker] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [preview, setPreview] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+  const doc = session?.doc ?? null;
+  const messages = chats.find((c) => c.id === session?.chatId)?.messages ?? [];
+  const ready = !!doc && docState === "ready";
+  const loading = !!session && busyId === session.chatId;
 
-  const selectDoc = (m: Material) => {
-    setDoc(m);
-    setMessages([]); // doc badla to chat reset
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(chats.slice(0, 30)));
+    } catch {}
+  }, [chats]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [messages.length, loading]);
+
+  // sirf selected document ki indexing
+  useEffect(() => {
+    if (!session) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+
+    const prepare = async (retry: boolean) => {
+      try {
+        const res = await fetch(`${API}/api/rag/prepare/${session.doc._id}${retry ? "?retry=1" : ""}`, { method: "POST" });
+        if (!res.headers.get("content-type")?.includes("json")) {
+          throw new Error(`Backend par /api/rag/prepare nahi mila (${res.status}). Backend update aur restart karo.`);
+        }
+        const data = await res.json();
+        if (stopped) return;
+        if (!res.ok) throw new Error(data.message || "Failed");
+        if (data.status === "done") return setDocState("ready");
+        if (data.status === "failed") throw new Error(data.error || "Indexing failed");
+        timer = setTimeout(() => prepare(false), 3000);
+      } catch (err) {
+        if (stopped) return;
+        setDocError(err instanceof Error ? err.message : "Error");
+        setDocState("failed");
+      }
+    };
+
+    prepare(true);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [session]);
+
+  const open = (chatId: string, d: Material) => {
+    setDocState("preparing");
+    setDocError("");
+    setSession({ chatId, doc: d, run: Date.now() });
     setShowPicker(false);
+    setShowHistory(false);
   };
 
-  const clearAll = () => {
-    setMessages([]);
-    setDoc(null);
-    setQ("");
-    setShowConfirm(false);
+  const addMessage = (chatId: string, d: Material, msg: Msg) =>
+    setChats((all) => {
+      const chat = all.find((c) => c.id === chatId) ?? { id: chatId, doc: d, messages: [] };
+      return [{ ...chat, messages: [...chat.messages, msg] }, ...all.filter((c) => c.id !== chatId)];
+    });
+
+  const removeChat = (id: string) => {
+    if (!window.confirm("Ye chat delete karein?")) return;
+    setChats((all) => all.filter((c) => c.id !== id));
+    if (session?.chatId === id) setSession(null);
   };
 
   const ask = async (e: React.FormEvent) => {
     e.preventDefault();
     const question = q.trim();
-    if (!question || !doc || loading) return;
+    if (!question || !session || !ready || busyId) return;
 
-    setMessages((m) => [...m, { role: "user", text: question }]);
+    const { chatId, doc: d } = session;
+    addMessage(chatId, d, { role: "user", text: question });
     setQ("");
-    setLoading(true);
+    setBusyId(chatId);
 
+    let reply: string;
     try {
       const res = await fetch(`${API}/api/rag/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, materialId: doc._id }),
+        body: JSON.stringify({ question, materialId: d._id }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Failed");
-      setMessages((m) => [...m, { role: "bot", text: data.answer }]);
+      reply = data.answer;
     } catch (err) {
-      setMessages((m) => [
-        ...m,
-        { role: "bot", text: err instanceof Error ? err.message : "Error" },
-      ]);
-    } finally {
-      setLoading(false);
+      reply = err instanceof Error ? err.message : "Error";
     }
+    addMessage(chatId, d, { role: "bot", text: reply });
+    setBusyId(null);
   };
 
   return (
     <div className="flex flex-col h-full w-full max-w-3xl mx-auto">
-      {/* Top: heading + 2 options */}
-      <h2 className="text-3xl font-bold text-green-900">Choose Document</h2>
+      <h2 className="text-2xl md:text-3xl font-extrabold text-title">Study Assistant</h2>
 
-      <div className="flex flex-wrap gap-2 mt-3 mb-3">
-        <button
-          onClick={() => setShowPicker(true)}
-          className="px-4 py-2 text-sm font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700 active:bg-green-700"
-        >
-          Select Document
-        </button>
-        <button
-          onClick={() => setShowConfirm(true)}
-          disabled={!doc && messages.length === 0}
-          className="px-4 py-2 text-sm font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          Clear Chat
-        </button>
+      <div className="flex flex-wrap gap-2 my-3">
+        <button onClick={() => setShowPicker(true)} className="btn btn-primary bouncy">Select Document</button>
+        <button onClick={() => setShowHistory(true)} className="btn btn-ghost bouncy">History</button>
+        {doc && (
+          <>
+            <button onClick={() => setPreview(true)} className="btn btn-ghost bouncy"><EyeIcon /> Preview</button>
+            <button onClick={() => open(crypto.randomUUID(), doc)} className="btn btn-ghost bouncy">New Chat</button>
+          </>
+        )}
       </div>
 
       {doc && (
-        <p className="mb-3 px-3 py-2 text-sm text-green-900 bg-green-100 rounded-lg break-words">
-          Selected: <span className="font-semibold">{doc.title}</span> · Sem{" "}
-          {doc.semester}
+        <p className="pop-in mb-3 px-4 py-2 text-sm rounded-2xl bg-soft text-title break-words">
+          <b>{doc.title}</b> · Sem {doc.semester}
+          {docState === "preparing" && <span className="text-accent animate-pulse"> · Tayyar ho raha hai...</span>}
         </p>
       )}
 
-      {/* Chat area */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3 bg-white border border-green-200 rounded-xl">
-        {!doc && (
-          <p className="mt-10 text-sm text-center text-gray-500">
-            Pehle upar se <b>Select Document</b> dabao aur ek document chuno.
+      {doc && docState === "failed" && (
+        <div className="shake mb-3 px-4 py-2 text-sm text-red-500 rounded-2xl bg-red-500/10 break-words">
+          {docError}{" "}
+          <button onClick={() => open(session!.chatId, doc)} className="font-bold underline">Dobara try karo</button>
+        </div>
+      )}
+
+      <div className="card flex-1 min-h-40 overflow-y-auto p-4 space-y-3">
+        {messages.length === 0 && (
+          <p className="mt-10 text-sm text-center text-muted">
+            {doc ? "Is document se kuch bhi poocho." : "Pehle document select karo."}
           </p>
         )}
-
-        {doc && messages.length === 0 && (
-          <p className="mt-10 text-sm text-center text-gray-500">
-            Is document se kuch bhi poocho.
-            <br />
-            Misaal: &quot;Is ka summary do&quot;
-          </p>
-        )}
-
         {messages.map((m, i) => (
-          <div
-            key={i}
-            className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
-          >
+          <div key={i} className={`pop-in flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
             <div
-              className={`max-w-[85%] px-4 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
-                m.role === "user"
-                  ? "bg-green-600 text-white"
-                  : "bg-green-50 text-gray-800 border border-green-100"
+              className={`max-w-[85%] px-4 py-2.5 rounded-3xl text-sm whitespace-pre-wrap break-words ${
+                m.role === "user" ? "bg-brand text-white rounded-br-md" : "bg-soft text-text rounded-bl-md"
               }`}
             >
               {m.text}
             </div>
           </div>
         ))}
-
-        {loading && <p className="text-sm text-gray-500">Soch raha hoon...</p>}
+        {loading && (
+          <div className="flex gap-1.5 px-2" aria-label="Soch raha hoon">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="w-2.5 h-2.5 rounded-full bg-accent animate-bounce" style={{ animationDelay: `${i * 120}ms` }} />
+            ))}
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 
-      {/* Input */}
       <form onSubmit={ask} className="flex gap-2 mt-3">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          disabled={!doc}
-          placeholder={doc ? "Sawal likho..." : "Pehle document select karo"}
-          className="flex-1 px-4 py-2.5 text-base bg-white border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-green-500 disabled:bg-gray-100"
+          disabled={!ready}
+          placeholder={!doc ? "Pehle document select karo" : ready ? "Sawal likho..." : "Intezar karo..."}
+          className="field flex-1 min-w-0"
         />
-        <button
-          type="submit"
-          disabled={!doc || loading}
-          className="px-5 font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-60"
-        >
-          Ask
-        </button>
+        <button type="submit" disabled={!ready || !!busyId} className="btn btn-primary bouncy px-6">Ask</button>
       </form>
 
-      {showPicker && (
-        <DocPicker onSelect={selectDoc} onClose={() => setShowPicker(false)} />
+      {showPicker && <DocPicker onSelect={(m) => open(crypto.randomUUID(), m)} onClose={() => setShowPicker(false)} />}
+
+      {showHistory && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onClick={() => setShowHistory(false)}>
+          <div className="slide-in flex flex-col gap-2 w-80 max-w-[85vw] h-full p-4 overflow-y-auto bg-surface" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-2 text-lg font-bold text-title">Chat History</h3>
+            {chats.length === 0 && <p className="text-sm text-muted">Abhi koi chat nahi.</p>}
+            {chats.map((c) => (
+              <div key={c.id} className="flex gap-2 shrink-0">
+                <button onClick={() => open(c.id, c.doc)} className="btn btn-ghost bouncy flex-1 min-w-0 !justify-start text-left">
+                  <span className="min-w-0">
+                    <span className="block truncate text-text">{c.messages[0]?.text}</span>
+                    <span className="block truncate text-xs font-normal text-muted">{c.doc.title}</span>
+                  </span>
+                </button>
+                <button onClick={() => removeChat(c.id)} aria-label="Delete chat" className="btn bouncy text-red-500">×</button>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
-      {showConfirm && (
-        <ConfirmClear onYes={clearAll} onNo={() => setShowConfirm(false)} />
-      )}
+
+      {preview && doc && <PdfPreview file={doc} onClose={() => setPreview(false)} />}
     </div>
   );
 }

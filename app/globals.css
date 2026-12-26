@@ -1,21 +1,158 @@
-
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #f9fafb;
-  --foreground: #111827;
+  --bg: #f4fbf6;
+  --surface: #ffffff;
+  --soft: #e7f7ec;
+  --line: #cfe9d8;
+  --text: #14261b;
+  --muted: #5f7466;
+  --title: #14532d;
+  --brand: #16a34a;
+  --accent: #f97316;
+  --node: #86efac;
+  --shell1: #052e16;
+  --shell2: #166534;
+  --shell3: #047857;
+  --spring: cubic-bezier(0.34, 1.8, 0.45, 1);
   color-scheme: light;
 }
 
+.dark {
+  --bg: #07050d;
+  --surface: #130f20;
+  --soft: #221a3a;
+  --line: #33285a;
+  --text: #f5f3ff;
+  --muted: #a89fc4;
+  --title: #ddd6fe;
+  --brand: #7c3aed;
+  --accent: #c2410c;
+  --node: #6d28d9;
+  --shell1: #000000;
+  --shell2: #1a0b33;
+  --shell3: #3b0764;
+  color-scheme: dark;
+}
+
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-title: var(--title);
+  --color-brand: var(--brand);
+  --color-accent: var(--accent);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-rounded, "Segoe UI", system-ui, Arial, sans-serif;
+  transition: background-color 0.4s, color 0.4s;
 }
+
+/* ---------- reusable classes ---------- */
+@layer components {
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.35);
+  }
+  .bouncy {
+    transition: transform 0.45s var(--spring), box-shadow 0.3s, background-color 0.3s, border-color 0.3s;
+  }
+  .bouncy:hover:not(:disabled) {
+    transform: translateY(-3px) scale(1.025);
+  }
+  .bouncy:active:not(:disabled) {
+    transform: scale(0.93);
+    transition-duration: 0.1s;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.1rem;
+    border-radius: 0.9rem;
+    font-weight: 600;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--brand);
+    color: #fff;
+    box-shadow: 0 10px 22px -10px var(--brand);
+  }
+  .btn-ghost {
+    background: var(--soft);
+    color: var(--title);
+    border: 1px solid var(--line);
+  }
+  .field {
+    width: 100%;
+    padding: 0.7rem 1rem;
+    border-radius: 0.9rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: box-shadow 0.3s, border-color 0.3s;
+  }
+  .field:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 25%, transparent);
+  }
+}
+
+/* ---------- animations ---------- */
+@keyframes rubber {
+  0% { opacity: 0; transform: translateY(18px) scale(0.9); }
+  55% { opacity: 1; transform: translateY(-5px) scale(1.03, 0.97); }
+  75% { transform: translateY(2px) scale(0.99, 1.01); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes shake {
+  20% { transform: translateX(-12px); }
+  40% { transform: translateX(10px); }
+  60% { transform: translateX(-7px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes slide {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+.pop-in { animation: rubber 0.65s ease-out backwards; }
+.shake { animation: shake 0.45s; }
+.slide-in { animation: slide 0.45s var(--spring) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+  .bouncy {
+    transition: transform 0.45s var(--spring), box-shadow 0.3s, background-color 0.3s, border-color 0.3s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* hover sirf mouse wale devices par */
+  @media (hover: hover) {
+    .bouncy:hover:not(:disabled) {
+      transform: translateY(-3px) scale(1.025);
+    }
+  }
+  .bouncy:active:not(:disabled) {
+    transform: scale(0.93);
+    transition-duration: 0.1s;
+  }

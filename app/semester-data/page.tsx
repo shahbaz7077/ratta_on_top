@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DownloadIcon } from "../components/Icons";
+import { DownloadIcon, EyeIcon } from "../components/Icons";
+import PdfPreview from "../components/PdfPreview";
 
 type Material = {
   _id: string;
@@ -21,68 +22,55 @@ const FILTERS = [
   { value: "notes", label: "Notes PDF" },
 ];
 
+function downloadUrl(m: Material) {
+  const safe = m.title.trim().replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "notes";
+  return m.fileUrl.replace("/upload/", `/upload/fl_attachment:${safe}/`);
+}
+
 export default function SemesterData() {
   const [items, setItems] = useState<Material[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [preview, setPreview] = useState<Material | null>(null);
 
   useEffect(() => {
+    let stopped = false;
     const t = setTimeout(async () => {
       setLoading(true);
       try {
         const params = new URLSearchParams({ search, type: filter });
         const res = await fetch(`${API}/api/materials?${params}`);
         const data = await res.json();
+        if (stopped) return;
         setItems(Array.isArray(data) ? data : []);
+        setError(!res.ok);
       } catch {
-        setItems([]);
+        if (!stopped) setError(true);
       } finally {
-        setLoading(false);
+        if (!stopped) setLoading(false);
       }
     }, 300);
 
-    return () => clearTimeout(t);
+    return () => {
+      stopped = true;
+      clearTimeout(t);
+    };
   }, [search, filter]);
 
- const downloadUrl = (m: Material) => {
-  // Title ko safe file name banao (spaces aur special characters hatao)
-  const safe = m.title
-    .trim()
-    .replace(/[^a-zA-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 80) || "notes";
-
-  return m.fileUrl.replace("/upload/", `/upload/fl_attachment:${safe}/`);
-};
-  const isImage = (m: Material) => m.format !== "pdf";
-
   return (
-    <div>
-      <h2 className="text-xl sm:text-2xl font-bold text-green-900 mb-4">
-        Available Study Materials
-      </h2>
+    <div className="pb-6">
+      <h2 className="text-2xl font-extrabold text-title mb-4">Available Study Materials</h2>
 
-      {/* Search + filters */}
-      <div className="flex flex-col gap-3 p-3 sm:p-4 mb-6 bg-white border border-green-200 rounded-xl shadow-sm">
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search..."
-          className="w-full px-4 py-2.5 text-base border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
-        />
-
-        {/* Mobile pe chips side-scroll hote hain, desktop pe wrap */}
-        <div className="flex gap-2 pb-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+      <div className="card flex flex-col gap-3 p-4 mb-6">
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search..." className="field" />
+        <div className="flex gap-2 py-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
           {FILTERS.map((f) => (
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
-              className={`shrink-0 px-3 py-2 text-sm rounded-lg border transition ${
-                filter === f.value
-                  ? "bg-green-600 text-white border-green-600"
-                  : "bg-green-50 text-green-800 border-green-200 hover:bg-green-100"
-              }`}
+              className={`btn bouncy shrink-0 ${filter === f.value ? "btn-primary" : "btn-ghost"}`}
             >
               {f.label}
             </button>
@@ -90,56 +78,40 @@ export default function SemesterData() {
         </div>
       </div>
 
-      {loading && <p className="text-gray-500">Loading...</p>}
+      {loading && <p className="text-muted">Loading...</p>}
+      {!loading && error && <p className="text-red-500">Server se connection nahi ho raha.</p>}
 
-      {/* Cards */}
-      <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-        {items.map((m) => (
-          <div
-            key={m._id}
-            className="flex flex-col justify-between p-4 bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              {isImage(m) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={m.fileUrl}
-                  alt={m.title}
-                  className="object-cover w-12 h-12 rounded shrink-0"
-                />
-              ) : (
-                <span className="px-2 py-1 text-xs font-bold text-red-600 bg-red-100 rounded shrink-0">
-                  PDF
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((m, i) => (
+          <div key={m._id} className="pop-in" style={{ animationDelay: `${Math.min(i, 10) * 60}ms` }}>
+            <div className="card bouncy flex h-full flex-col justify-between p-4">
+              <div className="flex items-start gap-3 min-w-0">
+                <span className="px-2 py-1 text-xs font-bold text-white rounded-lg bg-accent shrink-0">
+                  {m.format === "pdf" ? "PDF" : "IMG"}
                 </span>
-              )}
-              <div className="min-w-0">
-                <h3 className="font-semibold text-gray-800 break-words">
-                  {m.title}
-                </h3>
-                <p className="text-xs text-gray-500">Semester {m.semester}</p>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-text break-words">{m.title}</h3>
+                  <p className="text-xs text-muted capitalize">
+                    Semester {m.semester} · {m.type.replace("-", " ")}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className="flex items-center justify-between mt-5">
-              <span className="text-xs text-gray-500 capitalize">
-                {m.type.replace("-", " ")}
-              </span>
-              <a
-                href={downloadUrl(m)}
-                title="Download"
-                aria-label="Download"
-                className="p-2.5 text-orange-600 bg-orange-100 rounded-lg hover:bg-orange-200 active:bg-orange-200"
-              >
-                <DownloadIcon />
-              </a>
+              <div className="flex justify-end gap-2 mt-5">
+                <button onClick={() => setPreview(m)} className="btn btn-ghost bouncy">
+                  <EyeIcon /> Preview
+                </button>
+                <a href={downloadUrl(m)} aria-label="Download" className="btn btn-primary bouncy">
+                  <DownloadIcon />
+                </a>
+              </div>
             </div>
           </div>
         ))}
       </div>
 
-      {!loading && items.length === 0 && (
-        <p className="mt-8 text-center text-gray-500">No material found.</p>
-      )}
+      {!loading && !error && items.length === 0 && <p className="mt-8 text-center text-muted">No material found.</p>}
+      {preview && <PdfPreview file={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }
